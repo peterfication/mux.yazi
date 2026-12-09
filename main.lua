@@ -11,7 +11,6 @@ end)
 local get_state = ya.sync(function(state, key)
 	ya.dbg({ title = "mux get_state", key = key })
 	local value = state[key]
-
 	if value == nil then
 		ya.dbg({ title = "mux get_state", content = "key '" .. key .. "'not found, returning nil" })
 		return nil
@@ -23,6 +22,7 @@ end)
 
 -- Prefix for all state keys used by this plugin
 local state_key_prefix = "mux-"
+
 -- Define state option keys so that they are not hardcoded everywhere
 local state_option_keys = {
 	aliases = "aliases",
@@ -48,15 +48,11 @@ local function state_key_current(file_url)
 	local state_key = file_url
 	if remember_per_file_extension then
 		ya.dbg({ title = "mux state_key_current", content = "Using file_extension for state key" })
-
 		-- TODO: Get the actual mime type
 		-- NOTE: without the mime type, folders and files without an extension will be treated the
 		-- same, which will lead to unexpected behavior.
-
 		local file_extension = string.match(file_url, "%.([^.]+)$")
-
 		ya.dbg({ title = "mux state_key_current file_extension", file_extension = file_extension })
-
 		state_key = file_extension or "unknown-or-folder"
 	end
 
@@ -82,11 +78,9 @@ local function load_previewer(name)
 	if not ok then
 		return nil, mod
 	end
-
 	if type(mod) ~= "table" then
 		return nil, string.format("module '%s' did not return a table", name)
 	end
-
 	return mod, nil
 end
 
@@ -118,9 +112,11 @@ local function validate_aliases(aliases)
 		if type(previewer_name) ~= "string" then
 			return false, string.format("alias.previewer for '%s' alias must be a string", alias)
 		end
+
 		if type(args) ~= "table" then
 			return false, string.format("alias.args for '%s' alias must be a table", alias)
 		end
+
 		-- Check each entry in args is a string
 		for i, value in ipairs(args) do
 			if type(value) ~= "string" then
@@ -153,8 +149,8 @@ end
 -- Call the specified method of the specified previewer with the given job.
 local function call_previewer(previewer_name, method, job)
 	local previewer
-	local aliases = get_state(state_key_options(state_option_keys.aliases)) or {}
 
+	local aliases = get_state(state_key_options(state_option_keys.aliases)) or {}
 	if aliases[previewer_name] then
 		local alias = aliases[previewer_name]
 		previewer = load_previewer(alias.previewer)
@@ -175,7 +171,6 @@ local function call_previewer(previewer_name, method, job)
 	end
 
 	local ok, err = pcall(fn, previewer, job)
-
 	if not ok then
 		show_error(string.format("error in %s() of previewer '%s': %s", method, previewer_name, err))
 		return
@@ -242,18 +237,24 @@ local function advance_index(current, count)
 	return (current % count) + 1
 end
 
+-- Retreat the index but wrap around the count to stay in bounds.
+local function retreat_index(current, count)
+	return ((current - 2) % count) + 1
+end
+
 -- mux:entry
 --
--- Advance to the next previewer for the currently hovered file.
+-- Advance (or retreat) to the next/previous previewer for the currently hovered file.
 --
 -- - Get the URL of the currently hovered file
 -- - Get the current previewer index for this URL
--- - Increment it
+-- - Increment or decrement it, based on the "next" (default) or "prev" arg
 -- - Store it back
 -- - Trigger a force peek to refresh the preview.
 function M:entry(job)
 	local file_url = get_hovered_url_string()
-	ya.dbg({ title = "mux entry", args = job.args, file_url = file_url })
+	local direction = job.args[1] or "next"
+	ya.dbg({ title = "mux entry", args = job.args, direction = direction, file_url = file_url })
 
 	local previewers = get_state(state_key_previewers(file_url))
 	if not previewers or #previewers == 0 then
@@ -271,7 +272,16 @@ function M:entry(job)
 	local current = get_state(state_key_current(file_url)) or 1
 	ya.dbg({ title = "mux entry", previewers = previewers })
 
-	local new_current = advance_index(current, previewers_count)
+	local new_current
+	if direction == "prev" then
+		new_current = retreat_index(current, previewers_count)
+	elseif direction == "next" then
+		new_current = advance_index(current, previewers_count)
+	else
+		show_error(string.format("unknown mux direction '%s', expected 'next' or 'prev'", direction))
+		return
+	end
+
 	set_state(state_key_current(file_url), new_current)
 
 	if get_state(state_key_options(state_option_keys.notify_on_switch)) then
