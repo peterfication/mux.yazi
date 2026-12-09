@@ -33,6 +33,7 @@ prepend_previewers = [
 [mgr]
 prepend_keymap = [
   { on = "p", run = "mux next", desc = "Show next previewer" },
+  { on = "P", run = "mux prev", desc = "Show previous previewer" },
   # ...
 ]
 ```
@@ -114,7 +115,8 @@ prepend_previewers = [
 [mgr]
 prepend_keymap = [
   # Plugin: mux
-  { on = "P", run = "plugin mux next", desc = "Cycle through mux previewers" },
+  { on = "p", run = "plugin mux next", desc = "Cycle through mux previewers" },
+  { on = "P", run = "plugin mux prev", desc = "Cycle through mux previewers" },
   # ...
 ]
 ```
@@ -137,7 +139,8 @@ prepend_previewers = [
 [mgr]
 prepend_keymap = [
   # Plugin: mux
-  { on = "P", run = "plugin mux next", desc = "Cycle through mux previewers" },
+  { on = "p", run = "plugin mux next", desc = "Cycle through mux previewers" },
+  { on = "P", run = "plugin mux prev", desc = "Cycle through mux previewers" },
   # ...
 ]
 ```
